@@ -1,0 +1,328 @@
+Aim: Write a program to implement Parallel Merge/Bubble sort using OpenMP. Use existing algorithms and measure the performance of sequential and parallel algorithms.
+
+#include <omp.h>
+#include <iostream>
+#include <string>
+#include <chrono>
+
+using namespace std::chrono;
+using namespace std;
+
+void displayArray(string message, int nums[], int length)
+{
+    cout << "\t" << message << ": [";
+    for (int i = 0; i < length; i++)
+    {
+        cout << nums[i];
+        if (i != length - 1)
+            cout << ", ";
+    }
+    cout << "]" << endl;
+}
+
+void merge(int nums[], int leftStart, int leftEnd, int rightStart, int rightEnd)
+{
+    int n = (rightEnd - leftStart) + 1; // Size of both arrays
+    int tempArray[n];
+
+    int t = 0;           // Index for temporary array
+    int l = leftStart;   // Index for left array
+    int r = rightStart;  // Index for right array
+
+    // Merge both arrays into tempArray
+    while (l <= leftEnd && r <= rightEnd)
+    {
+        if (nums[l] <= nums[r])
+            tempArray[t++] = nums[l++];
+        else
+            tempArray[t++] = nums[r++];
+    }
+
+    // Copy remaining elements from left array
+    while (l <= leftEnd)
+        tempArray[t++] = nums[l++];
+
+    // Copy remaining elements from right array
+    while (r <= rightEnd)
+        tempArray[t++] = nums[r++];
+
+    // Copy back to original array
+    for (int i = 0; i < n; i++)
+        nums[leftStart + i] = tempArray[i];
+}
+
+void mergeSort(int nums[], int start, int end)
+{
+    if (start < end)
+    {
+        int mid = (start + end) / 2;
+#pragma omp parallel sections num_threads(2)
+        {
+#pragma omp section
+            mergeSort(nums, start, mid);
+#pragma omp section
+            mergeSort(nums, mid + 1, end);
+        }
+        merge(nums, start, mid, mid + 1, end);
+    }
+}
+
+void bubbleSort(int nums[], int length)
+{
+    for (int i = 0; i < length; i++)
+    {
+        int start = i % 2; // Start from 0 if i is even else 1
+#pragma omp parallel for
+        for (int j = start; j < length - 1; j += 2)
+        {
+            if (nums[j] > nums[j + 1])
+            {
+                int temp = nums[j];
+                nums[j] = nums[j + 1];
+                nums[j + 1] = temp;
+            }
+        }
+    }
+}
+
+int main()
+{
+    // Bubble Sort Example
+    int nums1[] = {4, 6, 2, 0, 7, 6, 1, 9, -3, -5};
+    int length1 = sizeof(nums1) / sizeof(int);
+
+    cout << "Bubble Sort:" << endl;
+    displayArray("Before", nums1, length1);
+
+    auto start_bubble = high_resolution_clock::now();
+    bubbleSort(nums1, length1);
+    auto end_bubble = high_resolution_clock::now();
+
+    displayArray("After", nums1, length1);
+    auto duration_bubble = duration_cast<microseconds>(end_bubble - start_bubble);
+    cout << "\nExecution time for Bubble Sort: " << duration_bubble.count() << " microseconds" << endl;
+
+    // Merge Sort Example
+    int nums2[] = {3, 5, 1, -1, 6, 5, 0, 8, -2, -4};
+    int length2 = sizeof(nums2) / sizeof(int);
+
+    cout << "\nMerge Sort:" << endl;
+    displayArray("Before", nums2, length2);
+
+    auto start_merge = high_resolution_clock::now();
+    mergeSort(nums2, 0, length2 - 1);
+    auto end_merge = high_resolution_clock::now();
+
+    displayArray("After", nums2, length2);
+    auto duration_merge = duration_cast<microseconds>(end_merge - start_merge);
+    cout << "\nExecution time for Merge Sort: " << duration_merge.count() << " microseconds" << endl;
+
+    return 0;
+}
+
+===================================================================================================
+
+What is Bubble Sort?
+Bubble Sort is a simple sorting algorithm that works by repeatedly swapping adjacent elements if they 
+are in the wrong order. It is called "bubble" sort because the algorithm moves the larger elements 
+towards theend of the array in a manner that resembles the rising of bubbles in a liquid.
+The basic algorithm of Bubble Sort is as follows:
+1. Start at the beginning of the array.
+2. Compare the first two elements. If the first element is greater than the second element, swap them.
+3. Move to the next pair of elements and repeat step 2.
+4. Continue the process until the end of the array is reached.
+5. If any swaps were made in step 2-4, repeat the process from step 1.
+
+The time complexity of Bubble Sort is O(n^2), which makes it inefficient for large lists. However, 
+it has the advantage of being easy to understand and implement, and it is useful for educational 
+purposes and for sorting small datasets.
+Bubble Sort has limited practical use in modern software development due to its inefficient time 
+complexity of O(n^2) which makes it unsuitable for sorting large datasets. However, Bubble Sort has 
+some advantages and use cases that make it a valuable algorithm to understand, such as:
+1. Simplicity: Bubble Sort is one of the simplest sorting algorithms, and it is easy to understand 
+and implement. It can be used to introduce the concept of sorting to beginners and as a basis 
+for morecomplex sorting algorithms.
+2. Educational purposes: Bubble Sort is often used in academic settings to teach the principles 
+of sorting algorithms and to help students understand how algorithms work.
+3. Small datasets: For very small datasets, Bubble Sort can be an efficient sorting algorithm, as 
+its overhead is relatively low.
+4. Partially sorted datasets: If a dataset is already partially sorted, Bubble Sort can be very 
+efficient.Since Bubble Sort only swaps adjacent elements that are in the wrong order, it has a 
+low number of operations for a partially sorted dataset.
+5. Performance optimization: Although Bubble Sort itself is not suitable for sorting large 
+datasets, some of its techniques can be used in combination with other sorting algorithms to 
+optimize their performance. For example, Bubble Sort can be used to optimize the 
+performance of Insertion Sort by reducing the number of comparisons needed.
+
+Example of Bubble sort
+Here we want to sort an array containing [8, 5, 1]. The following figure shows how we can 
+sortthis array using bubble sort. The elements in consideration are shown in bold.
+8, 5, 1 Switch 8 and 5
+5, 8, 1 Switch 8 and 1
+5, 1, 8 Reached end start again.
+5, 1, 8 Switch 5 and 1
+1, 5, 8 No Switch for 5 and 8
+1, 5, 8 Reached end start again.
+1, 5, 8 No switch for 1, 5
+1, 5, 8 No switch for 5, 8
+1, 5, 8 Reached end.
+But do not start again since this is the nth iteration ofsame process
+Odd Even Transposition:
+Sorting n= 8 elements, using the odd-even transposition sort algorithm. During each phase, n= 8 elements are
+compared.
+
+
+What is Merge Sort?
+Merge Sort is a classical sorting algorithm using a divide-and-conquer approach. The initial
+unsorted list is first divided in half, each half sub list is then applied the same division method until 
+individual elements are obtained. Pairs of adjacent elements / sub lists are then merged into sorted 
+sub lists until the one fully merged and sorted list is obtained.
+To sort A[p .. r]:
+a. Divide Step
+If a given array A has zero or one element, simply return; it is already sorted. Otherwise,
+splitA[p .. r] into two subarraysA[p .. q] and A[q + 1 .. r], each containing about half of 
+the elements of A[p .. r]. That is, q is the halfway point of A[p .. r].
+b. Conquer Step
+Conquer by recursively sorting the two subarraysA[p .. q] and A[q + 1 .. r].
+c. Combine Step
+Combine the elements back in A[p .. r] by merging the two sorted subarraysA[p .. q]
+and A[q + 1 .. r] into a sorted sequence. To accomplish this step, we will define a 
+procedure MERGE (A, p, q, r).
+
+● The merging step is where the bulk of the work happens in merge sort. The algorithm 
+compares the first elements of each sorted half, selects the smaller element, and appends it to 
+the output array. This process continues until all elements from both halves have been 
+appended to the outputarray.
+● The time complexity of merge sort is O(n log n), which makes it an efficient sorting 
+algorithm for large input arrays. However, merge sort also requires additional memory to 
+store the output array, which can make it less suitable for use with limited memory resources.
+● In simple terms, we can say that the process of merge sort is to divide the array into two 
+halves, sort each half, and then merge the sorted halves back together. This process is 
+repeated until the entire array is sorted.
+● One thing that you might wonder is what is the specialty of this algorithm. We already have a 
+number of sorting algorithms then why do we need this algorithm? One of the main 
+advantages of merge sort is that it has a time complexity of O(n log n), which means it can 
+sort large arrays relatively quickly. It is also a stable sort, which means that the order of 
+elements with equal valuesis preserved during the sort.
+● Merge sort is a popular choice for sorting large datasets because it is relatively efficient and 
+easy to implement. It is often used in conjunction with other algorithms, such as quicksort, to 
+improve the overall performance of a sorting routine.
+
+Concept of OpenMP
+● OpenMP (Open Multi-Processing) is an application programming interface (API) that 
+supports shared-memory parallel programming in C, C++, and Fortran. It is used to write 
+parallel programs that can run on multicore processors, multiprocessor systems, and parallel 
+computing clusters.
+● OpenMP provides a set of directives and functions that can be inserted into the source code of 
+a program to parallelize its execution. These directives are simple and easy to use, and they 
+can be applied to loops, sections, functions, and other program constructs. The compiler then 
+generates parallel code that can run on multiple processors concurrently.
+● OpenMP programs are designed to take advantage of the shared-memory architecture of 
+modern processors, where multiple processor cores can access the same memory. OpenMP 
+uses a fork- join model of parallel execution, where a master thread forks multiple worker 
+threads to executea parallel region of the code, and then waits for all threads to complete 
+before continuing withthe sequential part of the code.
+How Parallel Bubble Sort Work
+● Parallel Bubble Sort is a modification of the classic Bubble Sort algorithm that takes advantage 
+of parallel processing to speed up the sorting process.
+● In parallel Bubble Sort, the list of elements is divided into multiple sublists that are sorted 
+concurrently by multiple threads. Each thread sorts its sublist using the regular Bubble Sort 
+algorithm. When all sublists have been sorted, they are merged together to form the final
+sorted list.
+● The parallelization of the algorithm is achieved using OpenMP, a programming API that supports parallel processing in C++, Fortran, and other programming languages. OpenMP provides a set 
+of compiler directives that allow developers to specify which parts of the code can be executed 
+in parallel.
+● In the parallel Bubble Sort algorithm, the main loop that iterates over the list of elements is 
+divided into multiple iterations that are executed concurrently by multiple threads. Each thread 
+sorts a subset of the list, and the threads synchronize their work at the end of each iteration to 
+ensure that the elements are properly ordered.
+● Parallel Bubble Sort can provide a significant speedup over the regular Bubble Sort algorithm, 
+especially when sorting large datasets on multi-core processors. However, the speedup is 
+limited by the overhead of thread creation and synchronization, and it may not be worth the 
+effort for small datasets or when using a single-core processor.
+How Parallel Merge Sort Work
+● Parallel merge sort is a parallelized version of the merge sort algorithm that takes advantage 
+of multiple processors or cores to improve its performance. In parallel merge sort, the input 
+array is divided into smaller subarrays, which are sorted in parallel using multiple 
+processors or cores. The sorted subarrays are then merged together in parallel to produce the 
+final sorted output.
+● The parallel merge sort algorithm can be broken down into the following steps:
+• Divide the input array into smaller subarrays.
+• Assign each subarray to a separate processor or core for sorting.
+• Sort each subarray in parallel using the merge sort algorithm.
+• Merge the sorted subarrays together in parallel to produce the final sorted output.
+● The merging step in parallel merge sort is performed in a similar way to the merging step in 
+the sequential merge sort algorithm. However, because the subarrays are sorted in parallel, 
+the merging step can also be performed in parallel using multiple processors or cores. This 
+can significantly reduce the time required to merge the sorted subarrays and produce the 
+final output.
+● Parallel merge sort can provide significant performance benefits for large input arrays with 
+many elements, especially when running on hardware with multiple processors or cores. 
+However, it also requires additional overhead to manage the parallelization, and may not 
+always provide performance improvements for smaller input sizes or when run on hardware 
+with limited parallelprocessing capabilities.
+
+How to measure the performance of sequential and parallel algorithms?
+To measure the performance of sequential Bubble sort and parallel Bubble sort algorithms, you can 
+follow these steps:
+1. Implement both the sequential and parallel Bubble sort algorithms.
+2. Choose a range of test cases, such as arrays of different sizes and different degrees of 
+sortedness,to test the performance of both algorithms.
+3. Use a reliable timer to measure the execution time of each algorithm on each test case.
+4. Record the execution times and analyze the results.
+When measuring the performance of the parallel Bubble sort algorithm, you will need to specify the 
+number of threads to use. You can experiment with different numbers of threads to find the optimal 
+value for your system.
+
+Here are some additional tips for measuring performance:
+● Run each algorithm multiple times on each test case and take the average execution time to 
+reducethe impact of variations in system load and other factors.
+● Monitor system resource usage during execution, such as CPU utilization and 
+memoryconsumption, to detect any performance bottlenecks.
+● Visualize the results using charts or graphs to make it easier to compare the performance of 
+thetwo algorithms.
+
+There are several metrics that can be used to measure the performance ofsequential and parallel 
+mergesort algorithms:
+1. Execution time: Execution time is the amount of time it takes for the algorithm to 
+completeits sorting operation. This metric can be used to compare the speed of sequential 
+and parallelmergesort algorithms.
+2. Speedup: Speedup is the ratio of the execution time of the sequential merge sort algorithm 
+to the execution time of the parallel merge sort algorithm. A speedup of greater than 1 
+indicates that theparallel algorithm is faster than the sequential algorithm.
+3. Efficiency: Efficiency is the ratio of the speedup to the number of processors or cores 
+used intheparallel algorithm. This metric can be used to determine how well the parallel 
+algorithm isutilizing the available resources.
+4. Scalability: Scalability is the ability of the algorithm to maintain its performance as the 
+input sizeand number of processors or cores increase. A scalable algorithm will maintain a 
+consistentspeedup and efficiency as more resources are added.
+To measure the performance of sequential and parallel merge sort algorithms, you can perform 
+experiments on different input sizes and numbers of processors or cores. By measuring the 
+executiontime, speedup, efficiency, and scalability of the algorithms under different conditions, 
+you can determine which algorithm is more efficient for different input sizes and hardware 
+configurations.
+
+Additionally, youcan use profiling tools to analyze the performance of the algorithms and 
+identifyareas for optimization
+How to check CPU utilization and memory consumption in ubuntu
+In Ubuntu, you can use a variety of tools to check CPU utilization and memory consumption. Here are 
+some common tools:
+1. top: The top command provides a real-time view of system resource usage, including CPU 
+utilization and memory consumption. To use it, open a terminal window and type top. The 
+output will display a list of processes sorted by resource usage, with the most resource-
+intensive processes at the top.
+2. htop: htop is a more advanced version of top that provides additional features, such as 
+interactive process filtering and a color-coded display. To use it, open a terminal window and 
+type htop.
+3. ps: The ps command provides a snapshot of system resource usage at a particular moment in 
+time. To use it, open a terminal window and type ps aux. This will display a list of all running 
+processesand their resource usage.
+4. free: The free command provides information about system memory usage, including total, 
+used, and free memory. To use it, open a terminal window and type free -h.
+5. vmstat: The vmstat command provides a variety of system statistics, including CPU 
+utilization, memory usage, and disk activity. To use it, open a terminal window and type 
+vmstat.
+
+Conclusion- In this way we can implement Bubble Sort and Merge Sort in parallel 
+way using OpenMP alsocome to know how to measure performance of serial and parallel 
+algorithm
